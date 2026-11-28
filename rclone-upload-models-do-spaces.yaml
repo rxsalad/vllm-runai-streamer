@@ -48,14 +48,32 @@ spec:
           # Test only
           sleep infinity
 
+
+
           #hf download meta-llama/Llama-3.1-70B-Instruct --local-dir /app/Llama-3.1-70B-Instruct
           hf download meta-llama/Llama-3.1-8B-Instruct --local-dir /app/Llama-3.1-8B-Instruct
 
           # Test models with GPUs before uploading
 
           # DO Spaces bucket: rs-validation-test, folder: model-test
-          #rclone copy /app/Llama-3.1-70B-Instruct do-spaces:rs-validation-test/model-test/Llama-3.1-70B-Instruct --exclude "original/**" --transfers=8 -P          
-          rclone copy /app/Llama-3.1-8B-Instruct do-spaces:rs-validation-test/model-test/Llama-3.1-8B-Instruct --transfers=4 -P          
+          #rclone copy /app/Llama-3.1-70B-Instruct do-spaces:rs-high-perf-bucket/models/Llama-3.1-70B-Instruct --exclude "original/**" --transfers=8 -P          
+          rclone copy /app/Llama-3.1-8B-Instruct do-spaces:rs-high-perf-bucket/models/Llama-3.1-8B-Instruct --transfers=4 -P          
+
+
+          # 320 RPS
+          RUNAI_STREAMER_S3_USE_VIRTUAL_ADDRESSING=0 \
+          AWS_EC2_METADATA_DISABLED=true \
+          vllm serve s3://rs-high-perf-bucket/models/Llama-3.1-70B-Instruct \
+            --load-format runai_streamer \
+            --model-loader-extra-config '{"concurrency":8, "memory_limit":2684354560}' \
+            --served-model-name meta-llama/Llama-3.1-70B-Instruct
+
+
+          RUNAI_STREAMER_S3_USE_VIRTUAL_ADDRESSING=0 \
+          AWS_EC2_METADATA_DISABLED=true \
+          vllm serve s3://rs-high-perf-bucket/models/Llama-3.1-8B-Instruct \
+            --load-format runai_streamer \            
+            --served-model-name meta-llama/Llama-3.1-8B-Instruct
 
           sleep infinity
           
@@ -65,9 +83,13 @@ spec:
               secretKeyRef:
                 name: hf-token-secret
                 key: HF_TOKEN
+        envFrom:
+          - configMapRef: # AWS_ENDPOINT_URL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+              name: streamer-config
+        
         resources:
           limits:
-            amd.com/gpu: 8
+            amd.com/gpu: 1 # 8
         volumeMounts:
         - name: rclone-config-volume
           mountPath: /root/.config/rclone/rclone.conf

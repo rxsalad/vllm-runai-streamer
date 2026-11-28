@@ -36,13 +36,34 @@ spec:
         - -c
         - |
           set -ex  
-          
+
+          sleep infinity
+                    
+          # 320 RPS
+          RUNAI_STREAMER_S3_USE_VIRTUAL_ADDRESSING=0 \
+          AWS_EC2_METADATA_DISABLED=true \
+          vllm serve s3://rs-high-perf-bucket/models/Llama-3.1-70B-Instruct \
+            --load-format runai_streamer \
+            --model-loader-extra-config '{"concurrency":8, "memory_limit":2684354560}' \
+            --served-model-name meta-llama/Llama-3.1-70B-Instruct
+
+
+
+
           # AWS_ENDPOINT_URL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY are passed as env vars from streamer-config ConfigMap
           
           RUNAI_STREAMER_S3_USE_VIRTUAL_ADDRESSING=0 \
           AWS_EC2_METADATA_DISABLED=true \
-          vllm serve s3://rs-validation-test/model-test/Llama-3.1-8B-Instruct \
+          vllm serve s3://rs-high-perf-bucket/models/Llama-3.1-8B-Instruct \
             --load-format runai_streamer \
+            --model-loader-extra-config '{"concurrency":8, "memory_limit":2684354560}' \
+            --served-model-name meta-llama/Llama-3.1-8B-Instruct
+
+
+          RUNAI_STREAMER_S3_USE_VIRTUAL_ADDRESSING=0 \
+          AWS_EC2_METADATA_DISABLED=true \
+          vllm serve s3://rs-high-perf-bucket/models/Llama-3.1-8B-Instruct \
+            --load-format runai_streamer \            
             --served-model-name meta-llama/Llama-3.1-8B-Instruct
 
         envFrom:
@@ -50,7 +71,7 @@ spec:
               name: streamer-config
         resources:
           limits:
-            amd.com/gpu: 8
+            amd.com/gpu: 1 # 8
         volumeMounts:
         - name: shm
           mountPath: /dev/shm
